@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>FScribe</title>
+<meta name="description" content="FScribe: live speech-to-text with timestamps, saved recordings, summaries and study links.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--red:#d6212c;--red-d:#b81a24;--tint:#fdecee;--text:#1b1b1d;--muted:#6e6e73;--line:#e9e9ec;--hover:#f5f5f7;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+html{scroll-padding-top:env(safe-area-inset-top,0px);height:100%}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100%;background:#fff;color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+button,select,input{font:inherit;color:inherit}
+.app{display:flex;flex-direction:column;height:100%}
+.tabs{position:relative;display:flex;align-items:center;gap:4px;padding:0 16px;border-bottom:1px solid var(--line)}
+.brand{font-weight:700;color:var(--red);margin-right:18px;letter-spacing:-.01em}
+.tab{background:none;border:0;border-bottom:2px solid transparent;padding:14px 12px 12px;cursor:pointer;color:var(--muted);font-weight:500}
+.tab:hover{color:var(--text)}
+.tab.on{color:var(--red)}
+.ind{position:absolute;bottom:0;left:0;height:3px;width:0;background:var(--red);border-radius:3px 3px 0 0;transition:left .35s cubic-bezier(.3,.9,.3,1),width .35s cubic-bezier(.3,.9,.3,1)}
+.badge{background:var(--tint);color:var(--red);border-radius:10px;padding:0 7px;font-size:12px;margin-left:6px}
+main{flex:1;min-height:0;overflow-y:auto;scroll-behavior:smooth}
+.stage{display:flex;flex-direction:column;align-items:center;padding:26px 16px 16px;gap:8px;border-bottom:1px solid var(--line)}
+.mic{width:84px;height:84px;border-radius:50%;border:0;background:var(--red);color:#fff;cursor:pointer;display:grid;place-items:center;position:relative;box-shadow:0 4px 14px rgba(214,33,44,.3);transition:transform .1s,background .15s}
+.mic:hover{background:var(--red-d)}
+.mic:active{transform:scale(.96)}
+.mic:focus-visible{outline:3px solid var(--tint);outline-offset:3px}
+.mic .stop{display:none;width:26px;height:26px;background:#fff;border-radius:5px}
+.mic.on .ic{display:none}.mic.on .stop{display:block}
+.mic.on::after{content:"";position:absolute;inset:-8px;border-radius:50%;border:2px solid var(--red);animation:ring 1.4s ease-out infinite}
+@keyframes ring{from{opacity:.7;transform:scale(.92)}to{opacity:0;transform:scale(1.2)}}
+.cta{font-weight:500}
+kbd{font:12px ui-monospace,Menlo,monospace;border:1px solid var(--line);border-bottom-width:2px;border-radius:5px;padding:1px 6px;background:var(--hover)}
+.meta{display:flex;gap:10px;align-items:center;color:var(--muted);font-size:13px;min-height:20px}
+.led{width:8px;height:8px;border-radius:50%;background:var(--red);display:none;animation:b 1.1s infinite}
+.live .led{display:inline-block}
+@keyframes b{50%{opacity:.25}}
+.opts{display:flex;gap:8px;align-items:center}
+select,.btn{border:1px solid var(--line);background:#fff;border-radius:8px;padding:7px 12px;cursor:pointer}
+.btn:hover:not(:disabled){background:var(--hover)}
+.btn:disabled{opacity:.45;cursor:default}
+.btn.pri{background:var(--red);border-color:var(--red);color:#fff;font-weight:500}
+.btn.pri:hover:not(:disabled){background:var(--red-d)}
+select:disabled{opacity:.5}
+.doc{width:100%}
+.dochead{display:flex;gap:8px;align-items:center;padding:14px 16px 6px;flex-wrap:wrap}
+#title{flex:1;min-width:160px;border:0;background:none;font-size:18px;font-weight:600;padding:4px 6px;margin-left:-6px;border-radius:6px;outline:none}
+#title:hover{background:var(--hover)}
+#title:focus{box-shadow:0 0 0 2px var(--red)}
+.scroll{max-height:340px;min-height:120px;overflow-y:auto;margin:6px 16px 16px;padding:4px 14px 10px;border:1px solid var(--line);border-radius:12px;background:#fcfcfd}
+.row{display:flex;gap:14px;padding:6px 0;border-bottom:1px solid #f3f3f5;animation:up .28s ease both}
+.ts{flex:none;width:46px;color:var(--red);font:12.5px/1.9 ui-monospace,SFMono-Regular,Menlo,monospace}
+.tx{flex:1;overflow-wrap:anywhere}
+.row.lv .tx{color:var(--muted)}
+.hint{color:var(--muted);padding:34px 0;text-align:center;border:0}
+h2{font-size:12.5px;text-transform:uppercase;letter-spacing:.06em;color:var(--red);margin:24px 0 8px;font-weight:700}
+.sum{border:1px solid var(--line);border-left:3px solid var(--red);border-radius:8px;padding:4px 14px 12px;margin-top:8px}
+.sum h3{margin:12px 0 2px;font-size:15px}
+.sum .about{margin:0 0 4px;color:var(--muted);font-size:13.5px}
+.sum ul{margin:4px 0 0;padding-left:20px}
+.lk{display:block;border:1px solid var(--line);border-radius:8px;padding:10px 14px;margin-top:8px;text-decoration:none;color:var(--text)}
+.lk:hover{background:var(--tint);border-color:#f3c3c7}
+.lk b{display:block;color:var(--red);font-weight:500}
+.lk small{color:var(--muted);display:block}
+#lib{flex:1;overflow-y:auto;padding:22px 16px}
+.libwrap{max-width:780px;margin:0 auto}
+.libwrap h1{font-size:20px;margin:0 0 14px}
+.item{display:block;width:100%;text-align:left;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 14px;cursor:pointer;margin-bottom:8px}
+.item:hover{border-color:var(--red);background:var(--tint)}
+.item b{display:block;font-weight:600;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.item span{color:var(--muted);font-size:13px}
+.empty{color:var(--muted);padding:30px 0;text-align:center}
+@keyframes up{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.enter{animation:up .4s cubic-bezier(.2,.8,.2,1) both}
+.hero{text-align:center;padding:36px 16px 6px;max-width:780px;margin:0 auto}
+.hero>*{animation:up .7s cubic-bezier(.2,.8,.2,1) both}
+.hero h1{animation-delay:.08s}.hero p{animation-delay:.16s}
+.kick{display:inline-block;background:var(--tint);color:var(--red);font-weight:700;font-size:12.5px;padding:4px 14px;border-radius:99px;letter-spacing:.06em}
+.hero h1{font-size:clamp(30px,6.4vw,46px);line-height:1.08;letter-spacing:-.03em;margin:14px 0 10px}
+.hero h1 em{font-style:normal;color:var(--red)}
+.hero p{color:var(--muted);margin:0 auto;max-width:520px;font-size:16px}
+.rec{max-width:780px;margin:0 auto;padding:0 16px}
+.card{border:1px solid var(--line);border-radius:20px;box-shadow:0 10px 34px rgba(0,0,0,.06);margin-top:22px;overflow:hidden;background:#fff}
+.eq{display:none;gap:3px;height:20px;align-items:center}.live .eq{display:flex}
+.eq i{width:3px;height:100%;background:var(--red);border-radius:2px;animation:eq .9s ease-in-out infinite}
+.eq i:nth-child(2){animation-delay:.15s}.eq i:nth-child(3){animation-delay:.3s}.eq i:nth-child(4){animation-delay:.45s}.eq i:nth-child(5){animation-delay:.6s}
+@keyframes eq{0%,100%{transform:scaleY(.25)}50%{transform:scaleY(1)}}
+.rip{position:absolute;inset:0;border-radius:50%;background:rgba(255,255,255,.5);animation:rp .6s ease-out forwards;pointer-events:none}
+@keyframes rp{from{transform:scale(.1);opacity:.9}to{transform:scale(1);opacity:0}}
+.btn,.tab,.item,.chip,.lk{transition:transform .15s,background .2s,border-color .2s,box-shadow .2s,color .2s}
+.btn:hover:not(:disabled),.item:hover{transform:translateY(-1px);box-shadow:0 4px 12px rgba(0,0,0,.08)}
+.btn:active:not(:disabled),.item:active,.chip:active,.mic:active{transform:scale(.95)}
+.sum,.lk,.item{animation:up .45s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(var(--i,0)*70ms)}
+.toast{position:fixed;left:50%;bottom:calc(22px + env(safe-area-inset-bottom,0px));transform:translate(-50%,24px);opacity:0;background:#1b1b1d;color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;transition:all .35s cubic-bezier(.2,.8,.2,1);pointer-events:none;z-index:20}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.how{max-width:780px;margin:0 auto;padding:54px 16px 80px}
+.how h2.hh{font-size:26px;text-transform:none;letter-spacing:-.02em;color:var(--text);margin:0 0 4px}
+.how .hs{color:var(--muted);margin:0}
+.demo{border:1px solid var(--line);border-radius:18px;padding:18px;margin-top:18px;transition:box-shadow .25s,transform .25s}
+.demo:hover{box-shadow:0 10px 28px rgba(0,0,0,.07);transform:translateY(-2px)}
+.demo h3{margin:0 0 2px;font-size:17px}
+.demo>p{margin:0 0 12px;color:var(--muted);font-size:14px}
+.dbox{background:#fafafb;border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:100px;margin-bottom:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.chip{border:1px solid var(--line);background:#fff;border-radius:99px;padding:6px 14px;cursor:pointer}
+.chip:hover{border-color:var(--red)}
+a.chip{text-decoration:none;color:var(--text)}
+a.chip:hover{background:var(--tint)}
+.chip.on{background:var(--red);border-color:var(--red);color:#fff}
+.big{font-size:22px;min-height:34px;padding:14px 0}
+.caret::after{content:"▍";color:var(--red);animation:b 1s infinite}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid var(--tint);border-top-color:var(--red);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-3px;margin-right:8px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{color:var(--muted);margin:8px 0}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+</style>
+</head>
+<body>
+<div class="app">
+<nav class="tabs">
+  <span class="brand">FScribe</span>
+  <button class="tab on" id="t-rec">Record</button>
+  <button class="tab" id="t-lib">Recordings<span class="badge" id="cnt">0</span></button>
+  <span class="ind" id="ind"></span>
+</nav>
+<main id="main" class="enter">
+  <section class="hero">
+    <span class="kick">FScribe</span>
+    <h1>The best <em>speech-to-text</em> you’ve ever used.</h1>
+    <p>Talk naturally and watch every word appear live, in 15 languages. Summarize it and get study links in one tap.</p>
+  </section>
+  <section class="rec"><div class="card">
+  <div class="stage" id="stage">
+    <button class="mic" id="go" aria-label="Start recording">
+      <svg class="ic" width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="#fff"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>
+      <span class="stop"></span>
+    </button>
+    <div class="cta" id="cta">Click or press <kbd>Space</kbd> to record</div>
+    <div class="meta"><span class="eq"><i></i><i></i><i></i><i></i><i></i></span><span id="state">Ready</span><span id="clock"></span></div>
+    <div class="opts"><select id="lang" aria-label="Language"></select><button class="btn" id="new">New</button></div>
+  </div>
+  <div class="doc">
+    <div class="dochead">
+      <input id="title" placeholder="Untitled recording" aria-label="Title">
+      <button class="btn pri" id="sum" hidden>Summarize</button>
+      <button class="btn" id="dl" disabled>Download</button>
+      <button class="btn" id="del" hidden>Delete</button>
+      <button class="btn" id="keybtn">API key</button>
+    </div>
+    <div class="scroll" id="scroll"><div id="tr"></div></div>
+  </div>
+  </div><div id="sumbox"></div></section>
+  <section class="how">
+    <h2 class="hh">See how FScribe works</h2>
+    <p class="hs">Try these live demos. No microphone needed.</p>
+    <div class="demo" id="d1">
+      <h3>1. Words appear as you speak</h3>
+      <p>Each phrase streams in live and gets its own timestamp.</p>
+      <div class="dbox" id="d1box"></div>
+      <button class="btn pri" id="d1btn">Play demo</button>
+    </div>
+    <div class="demo" id="d2">
+      <h3>2. Speak in your language</h3>
+      <p>Pick from 15 languages and accents. Tap a few to see the idea.</p>
+      <div class="chips" id="d2chips"></div>
+      <div class="dbox big" id="d2out"></div>
+    </div>
+    <div class="demo" id="d3">
+      <h3>3. Summarize and start studying</h3>
+      <p>One tap turns a recording into sections of key info, plus websites to learn more.</p>
+      <div class="dbox"><div class="row"><div class="ts">00:03</div><div class="tx">Photosynthesis happens in the chloroplasts. Plants use light, water and CO₂ to make sugar.</div></div><div class="row"><div class="ts">00:12</div><div class="tx">For Friday, read chapter four and label the diagram in your notes.</div></div></div>
+      <button class="btn pri" id="d3btn">Summarize this</button>
+      <div id="d3out"></div>
+    </div>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<section id="lib" hidden><div class="libwrap"><h1>Saved recordings</h1><div id="list"></div></div></section>
+</div>
+<script>
+const $=id=>document.getElementById(id);
+const LANGS=[["en-US","English (US)"],["en-GB","English (UK)"],["es-ES","Spanish (Spain)"],["es-MX","Spanish (Mexico)"],["fr-FR","French"],["de-DE","German"],["it-IT","Italian"],["pt-BR","Portuguese (Brazil)"],["nl-NL","Dutch"],["ru-RU","Russian"],["ja-JP","Japanese"],["ko-KR","Korean"],["zh-CN","Chinese (Mandarin)"],["hi-IN","Hindi"],["ar-SA","Arabic"]];
+const KEY='transcribe:recordings';
+const SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
+let sI=0,tab='rec',recs=[],cur=null,recording=false,kind=null,dict=null,srBad=false,wired=false,sr=null;
+let t0=0,phraseT=null,liveText='',liveRow=null,tick=null,delArm=0;
+
+function load(){try{recs=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){recs=[]}}
+function persist(){try{localStorage.setItem(KEY,JSON.stringify(recs))}catch(e){$('state').textContent='Could not save (storage unavailable)'}}
+const fmt=ms=>{const s=Math.floor(ms/1000);return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+const when=ts=>new Date(ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const words=r=>r.segments.reduce((n,s)=>n+s.text.split(/\s+/).length,0);
+function el(tag,cls,text){const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e}
+
+// language
+const sel=$('lang');
+LANGS.forEach(([v,n])=>{const o=el('option',null,n);o.value=v;sel.appendChild(o)});
+let saved=null;try{saved=localStorage.getItem('transcribe:lang')}catch(e){}
+const nav=(navigator.language||'en-US');
+sel.value=saved&&LANGS.some(l=>l[0]===saved)?saved:(LANGS.find(l=>l[0]===nav)||LANGS.find(l=>l[0].slice(0,2)===nav.slice(0,2))||LANGS[0])[0];
+sel.onchange=()=>{try{localStorage.setItem('transcribe:lang',sel.value)}catch(e){}};
+
+// the platform dictation is a fallback; the browser's own recognizer is faster
+if(!SRc){$('go').disabled=true;$('cta').textContent='Speech recognition isn’t supported in this browser. Try Chrome, Edge or Safari.'}
+
+function newRec(){return{id:'r'+Date.now(),title:'',created:Date.now(),lang:sel.value,segments:[],summary:null}}
+function moveInd(){const t=$(tab==='rec'?'t-rec':'t-lib'),i=$('ind');i.style.left=t.offsetLeft+'px';i.style.width=t.offsetWidth+'px'}
+function showTab(n){
+  const was=tab;tab=n;const v=$(n==='rec'?'main':'lib');
+  $('main').hidden=n!=='rec';$('lib').hidden=n!=='lib';
+  $('t-rec').classList.toggle('on',n==='rec');$('t-lib').classList.toggle('on',n==='lib');
+  moveInd();if(n==='lib')drawList();
+  if(was!==n){v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter')}
+}
+$('t-rec').onclick=()=>{showTab('rec');$('t-rec').blur()};$('t-lib').onclick=()=>{showTab('lib');$('t-lib').blur()};
+function open(r){
+  if(recording){$('state').textContent='Stop the current recording first';return}
+  cur=r;sel.value=r.lang;showTab('rec');
+  $('state').textContent='Ready';$('clock').textContent=r.segments.length?fmt(r.segments[r.segments.length-1].t):'';
+  draw();
+}
+function drawList(){
+  $('cnt').textContent=recs.length;moveInd();
+  const L=$('list');L.innerHTML='';
+  if(!recs.length){L.appendChild(el('div','empty','No saved recordings yet. They appear here when you stop recording.'));return}
+  recs.slice().sort((a,b)=>b.created-a.created).forEach((r,i)=>{
+    const b=el('button','item');b.style.setProperty('--i',i);
+    b.appendChild(el('b',null,r.title||'Recording, '+when(r.created)));
+    const dur=r.segments.length?fmt(r.segments[r.segments.length-1].t)+' · ':'';
+    b.appendChild(el('span',null,when(r.created)+' · '+dur+words(r)+' words'+(r.summary?' · summarized':'')));
+    b.onclick=()=>open(r);L.appendChild(b);
+  });
+}
+// transcript: rows are added one at a time so long recordings stay fast
+function rowEl(t,text,cls){const r=el('div','row'+(cls?' '+cls:''));r.appendChild(el('div','ts',fmt(t)));r.appendChild(el('div','tx',text));return r}
+function drawTr(){
+  const T=$('tr');T.innerHTML='';liveRow=null;
+  if(!cur||(!cur.segments.length&&!recording)){T.appendChild(el('div','row hint','Press the red button or Space and start speaking. Your words show up here with timestamps.'));return}
+  if(!cur.segments.length)T.appendChild(el('div','row hint','Listening…'));
+  cur.segments.forEach(s=>T.appendChild(rowEl(s.t,s.text)));
+  if(recording&&liveText)setLive();
+}
+function clearHint(){const h=$('tr').querySelector('.hint');if(h)h.remove()}
+function setLive(){
+  clearHint();const T=$('tr');
+  if(!liveRow){liveRow=rowEl(phraseT??Date.now()-t0,'','lv');T.appendChild(liveRow)}
+  liveRow.firstChild.textContent=fmt(phraseT??Date.now()-t0);liveRow.lastChild.textContent=liveText;
+  $('scroll').scrollTop=$('scroll').scrollHeight;
+}
+function onPartial(t){if(phraseT==null)phraseT=Date.now()-t0;liveText=t;setLive()}
+function onFinal(t){
+  t=(t||'').trim();
+  if(t){const seg={t:phraseT??Date.now()-t0,text:t};cur.segments.push(seg);clearHint();
+    const row=rowEl(seg.t,seg.text);if(liveRow)$('tr').insertBefore(row,liveRow);else $('tr').appendChild(row)}
+  if(liveRow){liveRow.remove();liveRow=null}
+  phraseT=null;liveText='';$('scroll').scrollTop=$('scroll').scrollHeight;
+}
+const STUDY=(r,q)=>{q=encodeURIComponent(q);const wl=(r.lang||'en').slice(0,2);return[
+  ['Wikipedia','https://'+wl+'.wikipedia.org/wiki/Special:Search?search='+q+'&go=Go'],
+  ['YouTube','https://www.youtube.com/results?search_query='+q],
+  ['Khan Academy','https://www.khanacademy.org/search?page_search_query='+q],
+  ['Google Scholar','https://scholar.google.com/scholar?q='+q],
+  ['Coursera','https://www.coursera.org/search?query='+q]]};
+function drawSum(){
+  const B=$('sumbox');B.innerHTML='';sI=0;const s=cur&&cur.summary;if(!s)return;
+  B.appendChild(el('h2',null,'Summary'));
+  if(s.overview){const d=el('div','sum');d.style.setProperty('--i',sI++);d.appendChild(el('p',null,s.overview));d.firstChild.style.margin='12px 0 0';B.appendChild(d)}
+  (s.sections||[]).forEach(x=>{
+    const d=el('div','sum');d.style.setProperty('--i',sI++);d.appendChild(el('h3',null,String(x.title||'')));
+    if(x.about)d.appendChild(el('p','about',String(x.about)));
+    const ul=el('ul');(x.points||[]).forEach(p=>ul.appendChild(el('li',null,String(p))));d.appendChild(ul);B.appendChild(d);
+  });
+  B.appendChild(el('h2',null,'Study links'));
+  const tp=cur.topics||[];
+  if(tp.length){
+    tp.forEach(t=>{
+      const d=el('div','sum');d.style.setProperty('--i',sI++);d.appendChild(el('h3',null,t.name));
+      if(t.why)d.appendChild(el('p','about',t.why));
+      const row=el('div','chips');row.style.margin='8px 0 0';
+      STUDY(cur,t.query||t.name).forEach(([n,u])=>{const a=el('a','chip',n);a.href=u;a.target='_blank';a.rel='noopener noreferrer';row.appendChild(a)});
+      d.appendChild(row);B.appendChild(d);
+    });
+  }else{
+    const b=el('button','btn','Find study links');
+    b.onclick=async()=>{b.disabled=true;await findTopics(cur);b.disabled=false};B.appendChild(b);
+  }
+}
+function drawBtns(){
+  const has=cur&&cur.segments.length>0;
+  $('go').classList.toggle('on',recording);
+  $('go').setAttribute('aria-label',recording?'Stop recording':'Start recording');
+  $('cta').innerHTML=recording?'Recording… click or press <kbd>Space</kbd> to stop':'Click or press <kbd>Space</kbd> to record';
+  sel.disabled=recording;
+  $('dl').disabled=!has||recording;
+  $('sum').hidden=recording||!has||words(cur)<5;
+  $('sum').textContent=cur&&cur.summary?'Summarize again':'Summarize';
+  $('del').hidden=recording||!cur||!recs.includes(cur);
+  $('del').textContent='Delete';
+  $('title').value=cur?cur.title:'';
+  $('title').placeholder=cur?'Recording, '+when(cur.created):'Untitled recording';
+  $('stage').classList.toggle('live',recording);
+  document.body.classList.toggle('active',recording||!!cur);
+}
+function draw(){drawList();drawTr();drawSum();drawBtns()}
+
+// recording (start must run synchronously inside the click/key handler)
+function fail(msg){recording=false;clearInterval(tick);$('state').textContent=msg;cur=recs.length?recs[recs.length-1]:null;draw()}
+function startSR(){
+  kind='sr';sr=new SRc();sr.continuous=true;sr.interimResults=true;sr.maxAlternatives=1;sr.lang=cur.lang;
+  sr.onresult=ev=>{let i2='';for(let i=ev.resultIndex;i<ev.results.length;i++){const r=ev.results[i];if(r.isFinal)onFinal(r[0].transcript);else i2+=r[0].transcript}if(i2)onPartial(i2)};
+  sr.onerror=ev=>{
+    if(['not-allowed','service-not-allowed','audio-capture'].includes(ev.error)){
+      srBad=true;sr.onend=null;
+      fail('Microphone access was blocked. Allow it in your browser’s site settings.');
+    }
+  };
+  sr.onend=()=>{if(recording){try{sr.start()}catch(e){}}};
+  sr.start();
+}
+function start(){
+  if(recording||!SRc)return;
+  showTab('rec');cur=newRec();recording=true;try{navigator.vibrate&&navigator.vibrate(12)}catch(e){}t0=Date.now();phraseT=null;liveText='';liveRow=null;
+  $('state').textContent='Listening';$('clock').textContent='00:00';
+  clearInterval(tick);tick=setInterval(()=>$('clock').textContent=fmt(Date.now()-t0),500);
+  try{startSR()}
+  catch(e){return fail('Couldn’t start recording')}
+  draw();
+}
+async function stop(){
+  if(!recording)return;
+  recording=false;clearInterval(tick);
+  try{if(sr){sr.onend=null;sr.stop()}}catch(e){}
+  if(liveText)onFinal(liveText);
+  const r=cur;
+  if(r.segments.length){recs.push(r);persist();$('state').textContent='Saved';toast('Recording saved');$('clock').textContent=fmt(r.segments[r.segments.length-1].t)}
+  else{$('state').textContent='Nothing was recorded';cur=recs.length?recs[recs.length-1]:null}
+  draw();
+}
+function ripple(){const r=el('span','rip');$('go').appendChild(r);setTimeout(()=>r.remove(),650)}
+const toggle=()=>{ripple();return recording?stop():start()};
+let tt=0;function toast(m){const t=$('toast');t.textContent=m;t.classList.add('show');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('show'),2200)}
+$('go').onclick=toggle;
+// Space toggles recording (not while typing or choosing a language)
+function spaceOK(e){const t=e.target;return e.code==='Space'&&tab==='rec'&&!/^(INPUT|TEXTAREA|SELECT|A)$/.test(t.tagName)&&!(t.tagName==='BUTTON'&&t.id!=='go')&&!t.isContentEditable}
+addEventListener('keydown',e=>{if(!spaceOK(e))return;e.preventDefault();if(!e.repeat)toggle()});
+addEventListener('keyup',e=>{if(spaceOK(e))e.preventDefault()});
+$('new').onclick=()=>{if(recording)return;cur=null;showTab('rec');$('state').textContent='Ready';$('clock').textContent='';draw()};
+$('title').oninput=()=>{if(cur){cur.title=$('title').value;if(recs.includes(cur)){persist();drawList()}}};
+$('keybtn').onclick=()=>keyCard();
+$('del').onclick=()=>{
+  if(Date.now()-delArm>3000){delArm=Date.now();$('del').textContent='Click again to delete';return}
+  recs=recs.filter(r=>r!==cur);persist();cur=null;$('state').textContent='Deleted';toast('Recording deleted');$('clock').textContent='';draw();
+};
+
+// download
+function asText(r){
+  const lines=[r.title||'Recording, '+when(r.created),when(r.created)+' · '+(LANGS.find(l=>l[0]===r.lang)||[0,r.lang])[1],''];
+  if(r.summary){
+    lines.push('SUMMARY','');if(r.summary.overview)lines.push(r.summary.overview,'');
+    (r.summary.sections||[]).forEach(x=>{lines.push(x.title+(x.about?' ('+x.about+')':''));(x.points||[]).forEach(p=>lines.push('  - '+p));lines.push('')});
+  }
+  if(r.topics&&r.topics.length){lines.push('STUDY LINKS','');r.topics.forEach(t=>{lines.push(t.name+(t.why?' ('+t.why+')':''));STUDY(r,t.query||t.name).forEach(([n,u])=>lines.push('  '+n+': '+u));lines.push('')})}
+  lines.push('TRANSCRIPT','');r.segments.forEach(s=>lines.push('['+fmt(s.t)+'] '+s.text));
+  return lines.join('\n');
+}
+$('dl').onclick=()=>{
+  if(!cur)return;
+  const name=((cur.title||'recording-'+new Date(cur.created).toISOString().slice(0,10)).replace(/[^\w\- ]+/g,'').trim()||'recording')+'.txt';
+  const a=el('a');a.href=URL.createObjectURL(new Blob([asText(cur)],{type:'text/plain'}));a.download=name;
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1500);toast('Downloaded');
+};
+
+// Claude API: each user brings their own key (kept in this browser only)
+const MODEL='claude-sonnet-5-5';
+const KEYK='fscribe:apikey';
+const getKey=()=>{try{return localStorage.getItem(KEYK)||''}catch(e){return ''}};
+async function ask(prompt){
+  const key=getKey();if(!key)throw{code:'no_key'};
+  let res;
+  try{res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:MODEL,max_tokens:2500,messages:[{role:'user',content:prompt}]})})}
+  catch(e){throw{code:'network'}}
+  if(!res.ok)throw{code:res.status===401||res.status===403?'bad_key':res.status===429?'rate_limited':res.status===413?'prompt_too_large':'api_'+res.status};
+  const d=await res.json();
+  const text=(d.content||[]).filter(b=>b.type==='text').map(b=>b.text).join('');
+  if(!text)throw{code:'empty_completion'};
+  return{text};
+}
+function keyCard(msg){
+  const B=$('sumbox');B.innerHTML='';
+  const d=el('div','sum');d.style.setProperty('--i',0);
+  d.appendChild(el('h3',null,'Add your Anthropic API key'));
+  d.appendChild(el('p','about',msg||'Summaries use the Claude API. Your key is stored only in this browser and sent only to api.anthropic.com.'));
+  const inp=el('input');inp.type='password';inp.placeholder='sk-ant-…';inp.value=getKey();inp.autocomplete='off';
+  inp.style.cssText='width:100%;margin:8px 0;padding:9px 12px;border:1px solid var(--line);border-radius:8px';
+  const row=el('div');row.style.cssText='display:flex;gap:8px;flex-wrap:wrap;align-items:center';
+  const save=el('button','btn pri','Save key');
+  save.onclick=()=>{try{localStorage.setItem(KEYK,inp.value.trim())}catch(e){}B.innerHTML='';toast('Key saved')};
+  const a=el('a','chip','Get a key');a.href='https://console.anthropic.com/settings/keys';a.target='_blank';a.rel='noopener noreferrer';
+  row.append(save,a);
+  if(getKey()){const rm=el('button','btn','Remove key');rm.onclick=()=>{try{localStorage.removeItem(KEYK)}catch(e){}B.innerHTML='';toast('Key removed')};row.append(rm)}
+  d.append(inp,row);B.appendChild(d);B.scrollIntoView({behavior:'smooth',block:'start'});
+}
+// summarize (one Claude call) + study links (built locally from the topics it names)
+function busy(m){const B=$('sumbox');B.innerHTML='';const p=el('p','note');p.innerHTML='<span class="spin"></span>';p.appendChild(document.createTextNode(m));B.appendChild(p);return p}
+function errMsg(e){
+  const c=e&&e.code;
+  return c==='not_granted'?'Permission to use Claude was declined. Allow it and try again.'
+    :c==='rate_limited'?'Too many requests or a usage limit was reached. Try again in a bit.'
+    :c==='refused'?'Claude couldn’t summarize this one. Try a different recording.'
+    :c==='empty_completion'?'Got an empty reply. Press Summarize to try again.'
+    :c==='prompt_too_large'?'This recording is too long to summarize in one go.'
+    :c==='no_key'||c==='bad_key'?'Your API key is missing or was rejected.'
+    :c==='network'?'Couldn’t reach the Claude API. Check your connection.'
+    :(c==='sampling_disabled'||c==='capability_disabled'||c==='capability_removed'||c==='not_declared')?'Summaries aren’t available for this account or view.'
+    :'Something went wrong'+(c?' ('+c+')':'')+'. Press Summarize to try again.';
+}
+function showErr(e){if(e&&(e.code==='no_key'||e.code==='bad_key')){keyCard(errMsg(e));$('state').textContent='Summary failed';return}
+  const B=$('sumbox');B.innerHTML='';const p=el('p','note',errMsg(e));p.style.color='var(--red)';B.appendChild(p);$('state').textContent='Summary failed'}
+function parseJ(t){t=(t||'').trim();const f=t.match(/```(?:json)?\s*([\s\S]*?)```/);const c=f?f[1]:t;const i=c.indexOf('{'),j=c.lastIndexOf('}');if(i<0||j<=i)return null;try{return JSON.parse(c.slice(i,j+1))}catch(e){return null}}
+const normT=a=>(Array.isArray(a)?a:[]).filter(t=>t&&t.name).slice(0,4).map(t=>({name:String(t.name),query:String(t.query||t.name),why:String(t.why||'')}));
+function normSum(j,raw){
+  if(!j||!Array.isArray(j.sections))return{summary:{overview:'',sections:[{title:'Summary',about:'',points:String(raw).split(/\n+/).map(x=>x.replace(/^[-*\d.\s]+/,'')).filter(Boolean).slice(0,20)}]},topics:[]};
+  return{summary:{overview:String(j.overview||''),sections:j.sections.filter(x=>x&&typeof x==='object').map(x=>({title:String(x.title||'Notes'),about:String(x.about||''),points:(Array.isArray(x.points)?x.points:[]).map(String)}))},topics:normT(j.topics)};
+}
+$('sum').onclick=async()=>{
+  const r=cur;if(!r)return;
+  if(!getKey()){keyCard();return}
+  $('sum').disabled=true;$('state').textContent='Summarizing…';
+  const p=busy('Reading your transcript…');$('sumbox').scrollIntoView({behavior:'smooth',block:'start'});
+  try{
+    const text=r.segments.map(s=>'['+fmt(s.t)+'] '+s.text).join('\n');
+    const out=await ask(`Below is a speech-to-text transcript with timestamps (it may contain recognition errors). Extract everything important and group it into clear sections whose titles fit the content (for example Main Topic, Key Points, Decisions, Action Items, People & Dates, Numbers, Open Questions); include only sections that apply. Each section gets a one-sentence "about" line explaining what the section is, and concise bullet points (mention the timestamp when it helps). Also name 2 to 4 topics worth studying further, each with a short web search phrase. Write in the same language as the transcript. Do not invent anything.
+Reply with ONLY this JSON, no other text:
+{"overview":"two sentences","sections":[{"title":"","about":"","points":[""]}],"topics":[{"name":"","query":"search phrase","why":"one short line"}]}
+
+TRANSCRIPT:
+${text}`);
+    const n=normSum(parseJ(out.text),out.text);
+    r.summary=n.summary;r.topics=n.topics;if(recs.includes(r))persist();
+    if(cur===r){drawSum();$('state').textContent='Summary ready';toast('Summary ready');$('sumbox').scrollIntoView({behavior:'smooth',block:'start'})}
+  }catch(e){if(cur===r)showErr(e)}
+  $('sum').disabled=false;drawBtns();
+};
+async function findTopics(r){
+  const p=busy('Finding study topics…');
+  try{
+    const sm=(r.summary.overview||'')+'\n'+(r.summary.sections||[]).map(x=>x.title+': '+(x.points||[]).join('; ')).join('\n');
+    const out=await ask(`From this summary, name 2 to 4 topics worth studying further, each with a short web search phrase. Reply with ONLY JSON: {"topics":[{"name":"","query":"search phrase","why":"one short line"}]}\n\n${sm}`);
+    const j=parseJ(out.text);r.topics=normT(j&&j.topics);if(recs.includes(r))persist();
+    if(cur===r){drawSum();if(!r.topics.length)toast('No study topics found')}
+  }catch(e){if(cur===r){drawSum();toast(errMsg(e))}}
+}
+
+load();cur=null;draw();
+moveInd();addEventListener('resize',moveInd);document.fonts&&document.fonts.ready.then(moveInd);
+
+// ---- interactive demos (no microphone, no AI calls)
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+let d1tok=0,d2tok=0,d1seen=false;
+const D1=[["00:02","Welcome everyone, thanks for joining today."],["00:06","Today we’re covering how photosynthesis works."],["00:11","Plants turn sunlight, water and carbon dioxide into sugar."]];
+async function demo1(){
+  const tok=++d1tok,B=$('d1box'),btn=$('d1btn');B.innerHTML='';btn.textContent='Playing…';btn.disabled=true;
+  for(const [t,text] of D1){
+    const r=el('div','row lv');r.appendChild(el('div','ts',t));const tx=el('div','tx caret');r.appendChild(tx);B.appendChild(r);
+    let acc='';
+    for(const w of text.split(' ')){if(tok!==d1tok)return;acc+=(acc?' ':'')+w;tx.textContent=acc;await sleep(130+Math.random()*120)}
+    r.classList.remove('lv');tx.classList.remove('caret');await sleep(350);
+  }
+  btn.textContent='Replay';btn.disabled=false;
+}
+$('d1btn').onclick=demo1;
+if('IntersectionObserver' in window){new IntersectionObserver((es,o)=>{if(es[0].isIntersecting&&!d1seen){d1seen=true;demo1();o.disconnect()}},{threshold:.6}).observe($('d1'))}
+const PH={en:["English","Hello, how are you today?"],es:["Español","Hola, ¿cómo estás hoy?"],fr:["Français","Bonjour, comment allez-vous aujourd’hui ?"],de:["Deutsch","Hallo, wie geht es dir heute?"],ja:["日本語","こんにちは、今日はお元気ですか？"],hi:["हिन्दी","नमस्ते, आप आज कैसे हैं?"]};
+async function demo2(k){const tok=++d2tok,o=$('d2out');o.textContent='';o.classList.add('caret');for(const c of [...PH[k][1]]){if(tok!==d2tok)return;o.textContent+=c;await sleep(30)}o.classList.remove('caret')}
+Object.keys(PH).forEach(k=>{const b=el('button','chip'+(k==='en'?' on':''),PH[k][0]);b.onclick=()=>{document.querySelectorAll('#d2 .chip').forEach(c=>c.classList.toggle('on',c===b));demo2(k)};$('d2chips').appendChild(b)});
+demo2('en');
+$('d3btn').onclick=async()=>{
+  const o=$('d3out'),b=$('d3btn');o.innerHTML='';b.disabled=true;
+  const sp=el('p','note');sp.innerHTML='<span class="spin"></span>Summarizing…';o.appendChild(sp);
+  await sleep(1100);o.innerHTML='';let i=0;
+  o.appendChild(el('h2',null,'Summary'));
+  [['Key Points','The main ideas from the recording',['Photosynthesis happens in the chloroplasts','Plants turn light, water and CO₂ into sugar']],['Action Items','Things to do next',['Read chapter four before Friday','Label the diagram in your notes']]].forEach(([h,a,ps])=>{
+    const d=el('div','sum');d.style.setProperty('--i',i++);d.appendChild(el('h3',null,h));d.appendChild(el('p','about',a));
+    const ul=el('ul');ps.forEach(p=>ul.appendChild(el('li',null,p)));d.appendChild(ul);o.appendChild(d)});
+  o.appendChild(el('h2',null,'Study links'));
+  [['Photosynthesis (Wikipedia)','https://en.wikipedia.org/wiki/Photosynthesis','en.wikipedia.org · a full overview of the process'],['Photosynthesis in plants (Khan Academy)','https://www.khanacademy.org/science/biology/photosynthesis-in-plants','khanacademy.org · free lessons and practice']].forEach(([t,u,w])=>{
+    const a=el('a','lk');a.href=u;a.target='_blank';a.rel='noopener noreferrer';a.style.setProperty('--i',i++);a.appendChild(el('b',null,t));a.appendChild(el('small',null,w));o.appendChild(a)});
+  b.textContent='Run again';b.disabled=false;
+};
+</script>
+</body>
+</html>
